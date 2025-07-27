@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>卡牌对战游戏</title>
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  body {
+    font-family: 'Roboto', 'ZCOOL KuaiLe', Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    background: linear-gradient(150deg, #e6e7ee 0%, #f4f4f9 100%);
+    margin: 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .game-container {
+    width: 900px;
+    background: rgba(255,255,255,0.97);
+    border-radius: 18px;
+    box-shadow: 0 6px 32px rgba(60,60,120,0.15), 0 1.5px 10px rgba(80,80,120,0.11);
+    text-align: center;
+    display: none;
+    padding: 32px 36px 28px 36px;
+    position: relative;
+    z-index: 2;
+    min-height: 700px;
+    animation: fadeIn 0.8s;
+  }
+  .start-screen, .end-screen {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    background: rgba(255,255,255,0.95);
+    padding: 48px 44px 50px 44px;
+    border-radius: 20px;
+    box-shadow: 0 6px 36px rgba(80,80,120,0.12);
+    z-index: 3;
+    animation: fadeIn 0.7s;
+  }
+  .start-screen h1, .end-screen h1 {
+    font-family: 'ZCOOL KuaiLe', cursive;
+    font-size: 2.8rem;
+    color: #1c3971;
+    margin-bottom: 14px;
+    letter-spacing: 2px;
+  }
+  .start-screen p {
+    font-size: 1.3rem;
+    color: #444;
+    margin-bottom: 26px;
+  }
+  .hand-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+  .player-hand, .opponent-hand {
+    display: flex;
+    gap: 14px;
+    min-height: 130px;
+  }
+  .card {
+    border: 2.5px solid #e3e6ef;
+    padding: 7px;
+    width: 90px;
+    height: 135px;
+    cursor: pointer;
+    transition: transform 0.18s, box-shadow 0.18s;
+    position: relative;
+    overflow: visible;
+    background: linear-gradient(120deg, #f8fafc 70%, #f1f4fc 100%);
+    box-shadow: 0 4px 14px rgba(80, 120, 255, 0.08), 0 1px 2px rgba(80, 80, 120, 0.06);
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'ZCOOL KuaiLe', 'Roboto', Arial, sans-serif;
+    font-size: 15px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .card:hover {
+    transform: translateY(-7px) scale(1.06) rotate(-2deg);
+    box-shadow: 0 8px 24px rgba(80, 120, 255, 0.18), 0 4px 12px rgba(60, 80, 140, 0.11);
+    border-color: #7daaff;
+    z-index: 2;
+  }
+  .card-info {
+    display: none;
+    position: absolute;
+    left: 110%;
+    top: 0;
+    background: #fffbe9;
+    border: 1.5px solid #e3e6ef;
+    padding: 10px 12px;
+    box-shadow: 0 4px 16px rgba(80, 120, 255, 0.15), 0 0.5px 3px rgba(80, 80, 120, 0.09);
+    z-index: 10;
+    white-space: normal;
+    word-break: break-all;
+    width: 160px;
+    text-align: left;
+    max-height: 170px;
+    overflow-y: auto;
+    border-radius: 12px;
+    font-size: 14px;
+    color: #383c4a;
+    font-family: 'Roboto', Arial, sans-serif;
+  }
+  .card:hover .card-info {
+    display: block;
+  }
+  .card-name {
+    font-size: 17px;
+    font-weight: bold;
+    color: #225ccf;
+    margin-bottom: 3px;
+    letter-spacing: 1px;
+    text-shadow: 0 1px 0 #e3e6ef;
+  }
+  .card-details {
+    font-size: 13px;
+    color: #46568b;
+    text-align: center;
+    margin-bottom: 4px;
+  }
+  .health-bar {
+    margin-top: 6px;
+    font-size: 18px;
+    color: #f76c6c;
+    font-weight: bold;
+    text-shadow: 0 1px 0 #fff4f4;
+    letter-spacing: 1px;
+  }
+  .action-points {
+    margin-bottom: 9px;
+    font-size: 17px;
+    color: #257ecd;
+    font-weight: bold;
+    letter-spacing: 1px;
+  }
+  .turn-indicator {
+    font-weight: bold;
+    color: #1ebe6c;
+    font-size: 21px;
+    margin: 10px 0 8px 0;
+    text-shadow: 0 1px 0 #e4faed;
+    letter-spacing: 1.5px;
+  }
+  .deck-card {
+    border: 2px solid #b3c6ec;
+    padding: 15px 0 10px 0;
+    width: 90px;
+    height: 135px;
+    background: linear-gradient(150deg, #dbeafe 80%, #acc2ed 100%);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-size: 14px;
+    color: #4667a3;
+    border-radius: 14px;
+    box-shadow: 0 2px 6px rgba(60, 80, 140, 0.12);
+    font-family: 'ZCOOL KuaiLe', cursive, Arial, sans-serif;
+    font-weight: 700;
+    transition: background 0.2s;
+  }
+  .deck-card span {
+    font-size: 22px;
+    font-weight: bold;
+    color: #225ccf;
+  }
+  .draw-button {
+    margin-top: 12px;
+    padding: 10px 38px;
+    cursor: pointer;
+    background: linear-gradient(120deg, #3ac6f5 60%, #1ea1f8 100%);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-size: 16px;
+    box-shadow: 0 2px 8px rgba(80, 160, 255, 0.09), 0 1px 2px rgba(80, 80, 120, 0.06);
+    font-weight: bold;
+    letter-spacing: 1.5px;
+    transition: background 0.25s, transform 0.15s;
+  }
+  .draw-button:disabled {
+    background: #b6c7e0;
+    color: #e0e6f1;
+    cursor: not-allowed;
+  }
+  .start-button, .restart-button {
+    margin-top: 32px;
+    padding: 13px 44px;
+    cursor: pointer;
+    background: linear-gradient(120deg, #30c65d 60%, #11998e 100%);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-size: 18px;
+    font-family: 'ZCOOL KuaiLe', cursive, Arial, sans-serif;
+    font-weight: 700;
+    letter-spacing: 2px;
+    box-shadow: 0 2px 8px rgba(60, 200, 160, 0.09), 0 1px 2px rgba(60, 120, 80, 0.06);
+    transition: background 0.25s, transform 0.15s;
+  }
+  .start-button:hover, .restart-button:hover {
+    background: linear-gradient(120deg, #11998e 60%, #38ef7d 100%);
+    transform: scale(1.04);
+  }
+  .animation {
+    animation: shake 0.5s;
+  }
+  @keyframes shake {
+    0% { transform: translateX(0); }
+    10%, 30%, 50%, 70%, 90% { transform: translateX(-8px); }
+    20%, 40%, 60%, 80% { transform: translateX(8px); }
+    100% { transform: translateX(0); }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.98);}
+    to { opacity: 1; transform: scale(1);}
+  }
+  @media (max-width: 1000px) {
+    .game-container { width: 97vw; min-width: unset; padding: 16px 2vw;}
+    .card, .deck-card { width: 68px; height: 105px; min-width: 68px;}
+    .card-info { width: 110px; font-size: 12px; }
+    .player-hand, .opponent-hand { gap: 6px;}
+  }
+  .draw-animation {
+    animation: drawCardAnim 0.7s cubic-bezier(.49,1.32,.37,1.01);
+    border-color: #ffb13b !important;
+    box-shadow: 0 0 20px 4px #ffcf3e;
+    z-index: 10;
+  }
+  @keyframes drawCardAnim {
+    0% { transform: scale(0.68) rotate(-10deg); opacity: 0.2;}
+    40% { transform: scale(1.15) rotate(6deg);}
+    80% { transform: scale(1.07) rotate(-3deg);}
+    100% { transform: scale(1) rotate(0); opacity: 1;}
+  }
+  /* 音效开关按钮样式 */
+  #sfx-toggle {
+    position: absolute;
+    top: 16px;
+    right: 26px;
+    z-index: 1000;
+    font-size: 17px;
+    padding: 4px 24px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    background: #eee;
+    color: #225ccf;
+    box-shadow: 0 2px 10px #bbb5;
+    transition: background 0.2s;
+  }
+  #sfx-toggle.sfx-off {
+    background: #ddd;
+    color: #888;
+  }
+  /* 卡牌详情弹窗样式 */
+  #card-detail-modal {
+    display: none;
+    position:fixed;
+    left:0; top:0;
+    width:100vw; height:100vh;
+    background:rgba(0,0,0,0.28);
+    z-index:9999;
+    justify-content:center; align-items:center;
+  }
+  #card-detail-content {
+    background:#fff;
+    border-radius:12px;
+    box-shadow:0 2px 18px #3335;
+    min-width:220px; max-width:90vw;
+    padding:28px 30px;
+    position:relative;
+    text-align: left;
+    font-family: 'Roboto', Arial, sans-serif;
+  }
+  #close-card-detail {
+    position:absolute;
+    right:14px; top:12px;
+    font-size:20px;
+    background:none;
+    border:none;
+    cursor:pointer;
+    color: #888;
+  }
+  #close-card-detail:hover { color: #d32f2f;}
+</style>
+</head>
+<body>
+
+<!-- 音效资源 -->
+<audio id="audio-draw" src="https://assets.mixkit.co/active_storage/sfx/3167/3167-preview.mp3" preload="auto"></audio>
+<audio id="audio-play" src="https://assets.mixkit.co/active_storage/sfx/3513/3513-preview.mp3" preload="auto"></audio>
+<audio id="audio-heal" src="https://assets.mixkit.co/active_storage/sfx/4329/4329-preview.mp3" preload="auto"></audio>
+<audio id="audio-damage" src="https://assets.mixkit.co/active_storage/sfx/1466/1466-preview.mp3" preload="auto"></audio>
+<audio id="audio-win" src="https://assets.mixkit.co/active_storage/sfx/2034/2034-preview.mp3" preload="auto"></audio>
+<audio id="audio-lose" src="https://assets.mixkit.co/active_storage/sfx/4386/4386-preview.mp3" preload="auto"></audio>
+
+<!-- 音效开关 -->
+<button id="sfx-toggle">🔊 音效开关</button>
+
+<div class="start-screen">
+  <h1>欢迎来到卡牌对战游戏</h1>
+  <p>策略与运气并存，击败你的对手吧！</p>
+  <button id="start-button" class="start-button">开始游戏</button>
+</div>
+
+<div class="game-container">
+  <div id="opponent-turn" class="turn-indicator"></div>
+  <div class="hand-container">
+    <div id="opponent-deck" class="deck-card">对手<br><span id="opponent-deck-count">30</span></div>
+    <div id="opponent-hand" class="opponent-hand"></div>
+  </div>
+  <div id="opponent-health" class="health-bar">对手生命值: 30</div>
+  <div id="opponent-action-points" class="action-points">对手行动值: 2</div>
+  
+  <button id="end-turn-button">结束回合</button>
+  
+  <div id="player-health" class="health-bar">玩家生命值: 30</div>
+  <div id="player-action-points" class="action-points">玩家行动值: 2</div>
+  <div class="hand-container">
+    <div id="player-hand" class="player-hand"></div>
+    <div id="player-deck" class="deck-card">玩家<br><span id="player-deck-count">30</span></div>
+  </div>
+  <button id="player-draw-button" class="draw-button">抽牌 (2 AP)</button>
+  <div id="player-turn" class="turn-indicator">你的回合</div>
+</div>
+
+<div class="end-screen" style="display:none;">
+  <h1 id="end-message"></h1>
+  <button id="restart-button" class="restart-button">重新开始</button>
+</div>
+
+<!-- 卡牌详情弹窗 -->
+<div id="card-detail-modal">
+  <div id="card-detail-content">
+    <button id="close-card-detail">✖</button>
+    <div id="card-detail-body"></div>
+  </div>
+</div>
+
+<script>
+  // 音效控制与开关
+  const sfx = {
+    draw: document.getElementById('audio-draw'),
+    play: document.getElementById('audio-play'),
+    heal: document.getElementById('audio-heal'),
+    damage: document.getElementById('audio-damage'),
+    win: document.getElementById('audio-win'),
+    lose: document.getElementById('audio-lose')
+  };
+  let sfxEnabled = true;
+  function playSFX(audio) {
+    if (!sfxEnabled || !audio) return;
+    audio.pause();
+    audio.currentTime = 0;
+    audio.play();
+  }
+  document.getElementById('sfx-toggle').onclick = function() {
+    sfxEnabled = !sfxEnabled;
+    this.textContent = sfxEnabled ? '🔊 音效开关' : '🔇 音效已关';
+    this.classList.toggle('sfx-off', !sfxEnabled);
+  };
+
+  // DOM元素
+  const playerHand = document.getElementById('player-hand');
+  const opponentHand = document.getElementById('opponent-hand');
+  const endTurnButton = document.getElementById('end-turn-button');
+  const playerHealthDisplay = document.getElementById('player-health');
+  const opponentHealthDisplay = document.getElementById('opponent-health');
+  const playerActionPointsDisplay = document.getElementById('player-action-points');
+  const opponentActionPointsDisplay = document.getElementById('opponent-action-points');
+  const playerDeckCountDisplay = document.getElementById('player-deck-count');
+  const opponentDeckCountDisplay = document.getElementById('opponent-deck-count');
+  const playerTurnIndicator = document.getElementById('player-turn');
+  const opponentTurnIndicator = document.getElementById('opponent-turn');
+  const playerDrawButton = document.getElementById('player-draw-button');
+  const startScreen = document.querySelector('.start-screen');
+  const gameContainer = document.querySelector('.game-container');
+  const endScreen = document.querySelector('.end-screen');
+  const endMessage = document.getElementById('end-message');
+  const startButton = document.getElementById('start-button');
+  const restartButton = document.getElementById('restart-button');
+  const playerDeckDiv = document.getElementById('player-deck');
+  const opponentDeckDiv = document.getElementById('opponent-deck');
+
+  // 卡牌详情弹窗
+  const cardDetailModal = document.getElementById('card-detail-modal');
+  const cardDetailBody = document.getElementById('card-detail-body');
+  document.getElementById('close-card-detail').onclick = () => cardDetailModal.style.display = 'none';
+  cardDetailModal.onclick = (e) => { if(e.target === cardDetailModal) cardDetailModal.style.display = 'none'; };
+
+  let playerHealth, opponentHealth, currentPlayer;
+  let playerActionPoints, opponentActionPoints;
+  let playerDeck = [], opponentDeck = [];
+  let playerCards = [], opponentCards = [];
+  let playerBuff = { attackPlus: 0, immune: false, nextTurnHeal: 0, poison: 0 };
+  let opponentBuff = { attackPlus: 0, immune: false, nextTurnHeal: 0, poison: 0 };
+
+  function createCard(name, attack, cost, effect) {
+    return { name, attack, cost, effect };
+  }
+
+  function getBaseCards() {
+    const baseCards = [
+      createCard('火焰球', 5, 1, ''),
+      createCard('闪电箭', 7, 2, ''),
+      createCard('冰霜之刃', 4, 2, ''),
+      createCard('火墙', 3, 1, ''),
+      createCard('雷霆一击', 10, 3, ''),
+      createCard('治愈光束', -3, 1, '恢复血量'),
+      createCard('能量药水', 0, 0, '恢复2点行动值'),
+      createCard('神圣护盾', -2, 2, '减少伤害'),
+      createCard('毒雾弹', 5, 2, '造成持续伤害'),
+      createCard('隐身符咒', 0, 2, '下一回合免疫攻击'),
+      createCard('魔法镜像', 0, 3, '复制对手一张卡牌'),
+      createCard('龙卷风', 8, 4, '清除对方所有卡牌'),
+      createCard('地震波', 10, 3, '随机破坏对方两张卡牌'),
+      createCard('治疗结界', -5, 3, '下回合恢复大量血量'),
+      createCard('强化术', 0, 2, '提高下一次攻击2点攻击力')
+    ];
+    for (let i = 0; i < 4; i++) {
+      baseCards.push(...[
+        createCard('火焰球', 5, 1, ''),
+        createCard('闪电箭', 7, 2, ''),
+        createCard('冰霜之刃', 4, 2, ''),
+        createCard('火墙', 3, 1, ''),
+        createCard('雷霆一击', 10, 3, '')
+      ]);
+    }
+    for (let i = 0; i < 7; i++) {
+      baseCards.push(
+        createCard('治愈光束', -3, 1, '恢复血量'),
+        createCard('能量药水', 0, 0, '恢复2点行动值'),
+        createCard('神圣护盾', -2, 2, '减少伤害'),
+        createCard('毒雾弹', 5, 2, '造成持续伤害'),
+        createCard('隐身符咒', 0, 2, '下一回合免疫攻击'),
+        createCard('魔法镜像', 0, 3, '复制对手一张卡牌'),
+        createCard('龙卷风', 8, 4, '清除对方所有卡牌'),
+        createCard('地震波', 10, 3, '随机破坏对方两张卡牌'),
+        createCard('治疗结界', -5, 3, '下回合恢复大量血量'),
+        createCard('强化术', 0, 2, '提高下一次攻击2点攻击力')
+      );
+    }
+    return baseCards;
+  }
+
+  function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+  }
+
+  function drawCards(deck, count) {
+    const drawnCards = deck.splice(0, count);
+    updateDeckCounts();
+    return drawnCards;
+  }
+
+  function updateDeckCounts() {
+    playerDeckCountDisplay.textContent = playerDeck.length;
+    opponentDeckCountDisplay.textContent = opponentDeck.length;
+  }
+
+  function renderCards(handElement, handArray, isPlayer) {
+    handElement.innerHTML = '';
+    handArray.forEach((card, index) => {
+      const cardDiv = document.createElement('div');
+      cardDiv.className = 'card';
+
+      const cardName = document.createElement('div');
+      cardName.className = 'card-name';
+      cardName.textContent = card.name;
+
+      const cardDetails = document.createElement('div');
+      cardDetails.className = 'card-details';
+      cardDetails.innerHTML = `攻击力: ${card.attack}<br>费用: ${card.cost}`;
+      if (card.effect) cardDetails.innerHTML += `<br>${card.effect}`;
+
+      const cardInfo = document.createElement('div');
+      cardInfo.className = 'card-info';
+      cardInfo.innerHTML = `攻击力: ${card.attack}<br>费用: ${card.cost}`;
+      if (card.effect) cardInfo.innerHTML += `<br>${card.effect}`;
+
+      cardDiv.appendChild(cardName);
+      cardDiv.appendChild(cardDetails);
+      cardDiv.appendChild(cardInfo);
+
+      // 点击弹窗显示卡牌详情（移动端/PC皆可用）
+      cardDiv.addEventListener('click', (ev) => {
+        if (isPlayer && currentPlayer === 'player') playCard(card, index, true);
+        cardDetailBody.innerHTML = `
+          <div style="font-size:1.3rem;font-weight:bold;color:#225ccf">${card.name}</div>
+          <div style="color:#46568b;margin:8px 0">攻击力: ${card.attack} <br>费用: ${card.cost}</div>
+          ${card.effect ? `<div style="color:#383c4a;">效果：${card.effect}</div>` : ""}
+        `;
+        cardDetailModal.style.display = 'flex';
+        ev.stopPropagation();
+      });
+
+      if (card.cost > (isPlayer ? playerActionPoints : opponentActionPoints)) {
+        cardDiv.style.opacity = 0.5;
+        cardDiv.style.filter = 'grayscale(0.6)';
+      } else {
+        cardDiv.style.opacity = 1;
+        cardDiv.style.filter = '';
+      }
+
+      handElement.appendChild(cardDiv);
+    });
+  }
+
+  // 持续伤害buff处理
+  function applyPoisonBuff(buff, isPlayer) {
+    if (buff.poison && buff.poison > 0) {
+      if (isPlayer) {
+        playerHealth = Math.max(0, playerHealth - 2);
+      } else {
+        opponentHealth = Math.max(0, opponentHealth - 2);
+      }
+      buff.poison--;
+      playSFX(sfx.damage);
+    }
+  }
+
+  // 卡牌主逻辑
+  function playCard(card, index, isPlayer) {
+    if (isPlayer && playerActionPoints < card.cost) return;
+    if (!isPlayer && opponentActionPoints < card.cost) return;
+
+    // 行动点消耗
+    if (isPlayer) playerActionPoints -= card.cost;
+    else opponentActionPoints -= card.cost;
+
+    // 动画
+    const handEl = isPlayer ? playerHand : opponentHand;
+    handEl.children[index]?.classList.add('animation');
+    setTimeout(() => handEl.children[index]?.classList.remove('animation'), 400);
+    playSFX(sfx.play);
+
+    // 指针变量
+    let selfBuff = isPlayer ? playerBuff : opponentBuff;
+    let targetBuff = isPlayer ? opponentBuff : playerBuff;
+    let selfCards = isPlayer ? playerCards : opponentCards;
+    let targetCards = isPlayer ? opponentCards : playerCards;
+
+    // 卡牌效果实现
+    if (card.name === "治愈光束" || card.name === "治疗结界") {
+      playSFX(sfx.heal);
+      if (isPlayer) playerHealth = Math.min(30, playerHealth - card.attack);
+      else opponentHealth = Math.min(30, opponentHealth - card.attack);
+      if (card.name === "治疗结界") selfBuff.nextTurnHeal += 5;
+    } else if (card.name === "能量药水") {
+      playSFX(sfx.heal);
+      if (isPlayer) playerActionPoints += 2;
+      else opponentActionPoints += 2;
+    } else if (card.name === "神圣护盾" || card.name === "隐身符咒") {
+      playSFX(sfx.heal);
+      selfBuff.immune = true;
+    } else if (card.name === "毒雾弹") {
+      // 真正的持续伤害，3回合
+      if (!targetBuff.immune) {
+        playSFX(sfx.damage);
+        targetBuff.poison = 3;
+      }
+    } else if (card.name === "魔法镜像") {
+      if (targetCards.length > 0 && selfCards.length < 10) {
+        const randIdx = Math.floor(Math.random() * targetCards.length);
+        selfCards.push({...targetCards[randIdx]});
+      }
+    } else if (card.name === "龙卷风") {
+      targetCards.length = 0;
+      playSFX(sfx.damage);
+    } else if (card.name === "地震波") {
+      for (let i = 0; i < 2 && targetCards.length > 0; ++i) {
+        const randIdx = Math.floor(Math.random() * targetCards.length);
+        targetCards.splice(randIdx,1);
+      }
+      playSFX(sfx.damage);
+    } else if (card.name === "强化术") {
+      playSFX(sfx.heal);
+      selfBuff.attackPlus += 2;
+    } else {
+      // 普通攻击
+      let attackVal = card.attack + selfBuff.attackPlus;
+      selfBuff.attackPlus = 0;
+      if (!targetBuff.immune && attackVal > 0) {
+        playSFX(sfx.damage);
+        if (isPlayer) opponentHealth = Math.max(0, opponentHealth - attackVal);
+        else playerHealth = Math.max(0, playerHealth - attackVal);
+      }
+      targetBuff.immune = false;
+    }
+    // 卡牌消耗
+    selfCards.splice(index, 1);
+
+    updateStatus();
+    renderCards(playerHand, playerCards, true);
+    renderCards(opponentHand, opponentCards, false);
+    checkGameOver();
+  }
+
+  // 状态与结算
+  function updateStatus() {
+    playerHealthDisplay.textContent = `玩家生命值: ${playerHealth}`;
+    opponentHealthDisplay.textContent = `对手生命值: ${opponentHealth}`;
+    playerActionPointsDisplay.textContent = `玩家行动值: ${playerActionPoints}`;
+    opponentActionPointsDisplay.textContent = `对手行动值: ${opponentActionPoints}`;
+    updateDeckCounts();
+  }
+  function checkGameOver() {
+    if (playerHealth <= 0) {
+      playerHealth = 0;
+      playSFX(sfx.lose);
+      endGame("你输了！");
+      return true;
+    } else if (opponentHealth <= 0) {
+      opponentHealth = 0;
+      playSFX(sfx.win);
+      endGame("你赢了！");
+      return true;
+    }
+    return false;
+  }
+  function endGame(msg) {
+    gameContainer.style.display = 'none';
+    endScreen.style.display = 'flex';
+    endMessage.textContent = msg;
+  }
+
+  // 回合切换
+  function playerTurnStart() {
+    currentPlayer = 'player';
+    playerActionPoints = 4;
+    playerTurnIndicator.style.display = 'block';
+    opponentTurnIndicator.style.display = 'none';
+    playerDrawButton.disabled = false;
+    endTurnButton.disabled = false;
+
+    if (playerBuff.nextTurnHeal > 0) {
+      playerHealth = Math.min(30, playerHealth + playerBuff.nextTurnHeal);
+      playerBuff.nextTurnHeal = 0;
+      playSFX(sfx.heal);
+    }
+    applyPoisonBuff(playerBuff, true);
+    updateStatus();
+    renderCards(playerHand, playerCards, true);
+    renderCards(opponentHand, opponentCards, false);
+    checkGameOver();
+  }
+  function opponentTurnStart() {
+    currentPlayer = 'opponent';
+    opponentActionPoints = 4;
+    playerTurnIndicator.style.display = 'none';
+    opponentTurnIndicator.style.display = 'block';
+    playerDrawButton.disabled = true;
+    endTurnButton.disabled = true;
+
+    if (opponentBuff.nextTurnHeal > 0) {
+      opponentHealth = Math.min(30, opponentHealth + opponentBuff.nextTurnHeal);
+      opponentBuff.nextTurnHeal = 0;
+      playSFX(sfx.heal);
+    }
+    applyPoisonBuff(opponentBuff, false);
+    updateStatus();
+    renderCards(playerHand, playerCards, true);
+    renderCards(opponentHand, opponentCards, false);
+
+    setTimeout(opponentAI, 1050);
+  }
+
+  // 智能AI
+  function opponentAI() {
+    if (checkGameOver()) return;
+    // 优先使用高伤害/特殊牌
+    const priority = (card) => {
+      if (card.name === "龙卷风" || card.name === "地震波") return 100;
+      if (card.name === "闪电箭") return 90;
+      if (card.name === "雷霆一击") return 85;
+      if (card.name === "毒雾弹") return 80;
+      if (card.name === "魔法镜像") return 70;
+      if (card.attack > 0) return card.attack;
+      if (card.name === "强化术") return 60;
+      if (card.name === "治愈光束" || card.name === "治疗结界") return 50;
+      return 0;
+    };
+    let sorted = opponentCards
+      .map((c, i) => ({card: c, idx: i}))
+      .filter(({card}) => card.cost <= opponentActionPoints)
+      .sort((a, b) => priority(b.card) - priority(a.card));
+
+    if (sorted.length > 0) {
+      playCard(sorted[0].card, sorted[0].idx, false);
+      setTimeout(opponentAI, 700);
+      return;
+    }
+    // 没牌可用再考虑抽牌
+    if (opponentActionPoints >= 2 && opponentDeck.length > 0 && opponentCards.length < 10) {
+      let newCards = drawCards(opponentDeck, 1);
+      if(newCards.length > 0) {
+        opponentCards.push(...newCards);
+        opponentActionPoints -= 2;
+        updateStatus();
+        renderCards(opponentHand, opponentCards, false);
+        deckDrawAnimation(opponentDeckDiv, 'opponent');
+        setTimeout(opponentAI, 700);
+        return;
+      }
+    }
+    setTimeout(playerTurnStart, 1300);
+  }
+
+  // 抽卡动画与音效
+  function deckDrawAnimation(deckDiv, who) {
+    if (!deckDiv) return;
+    deckDiv.classList.add('draw-animation');
+    playSFX(sfx.draw);
+    setTimeout(() => {
+      deckDiv.classList.remove('draw-animation');
+      if (who === 'player') {
+        if (playerHand.lastChild)
+          playerHand.lastChild.classList.add('draw-animation');
+        setTimeout(() => {
+          if (playerHand.lastChild)
+            playerHand.lastChild.classList.remove('draw-animation');
+        }, 700);
+      }
+      if (who === 'opponent') {
+        if (opponentHand.lastChild)
+          opponentHand.lastChild.classList.add('draw-animation');
+        setTimeout(() => {
+          if (opponentHand.lastChild)
+            opponentHand.lastChild.classList.remove('draw-animation');
+        }, 700);
+      }
+    }, 600);
+  }
+
+  // 抽牌判定
+  function playerDraw() {
+    if (playerActionPoints < 2 || playerDeck.length === 0 || playerCards.length >= 10) {
+      if (playerDeck.length === 0) {
+        playerDrawButton.textContent = "牌堆已空";
+        setTimeout(() => playerDrawButton.textContent = "抽牌 (2 AP)", 1200);
+      }
+      if (playerCards.length >= 10) {
+        playerDrawButton.textContent = "手牌已满";
+        setTimeout(() => playerDrawButton.textContent = "抽牌 (2 AP)", 1200);
+      }
+      return;
+    }
+    let newCards = drawCards(playerDeck, 1);
+    if(newCards.length > 0) {
+      playerCards.push(...newCards);
+      playerActionPoints -= 2;
+      updateStatus();
+      renderCards(playerHand, playerCards, true);
+      deckDrawAnimation(playerDeckDiv, 'player');
+    }
+  }
+
+  function endPlayerTurn() {
+    opponentTurnStart();
+  }
+
+  function startGame() {
+    playerHealth = 30;
+    opponentHealth = 30;
+    playerActionPoints = 4;
+    opponentActionPoints = 4;
+    currentPlayer = 'player';
+    playerBuff = { attackPlus: 0, immune: false, nextTurnHeal: 0, poison: 0 };
+    opponentBuff = { attackPlus: 0, immune: false, nextTurnHeal: 0, poison: 0 };
+
+    let baseCards = getBaseCards();
+    playerDeck = shuffle([...baseCards]);
+    opponentDeck = shuffle([...baseCards]);
+    playerCards = drawCards(playerDeck, 5);
+    opponentCards = drawCards(opponentDeck, 5);
+
+    startScreen.style.display = 'none';
+    gameContainer.style.display = 'block';
+    endScreen.style.display = 'none';
+    playerDrawButton.textContent = "抽牌 (2 AP)";
+    playerTurnStart();
+  }
+
+  // 允许点击牌堆也能抽牌
+  playerDeckDiv.addEventListener('click', () => {
+    if (currentPlayer === 'player' && !playerDrawButton.disabled) playerDraw();
+  });
+
+  startButton.onclick = startGame;
+  restartButton.onclick = startGame;
+  endTurnButton.onclick = endPlayerTurn;
+  playerDrawButton.onclick = playerDraw;
+
+  startScreen.style.display = 'flex';
+  gameContainer.style.display = 'none';
+  endScreen.style.display = 'none';
+
+</script>
+</body>
+</html>
