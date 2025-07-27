@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>卡牌对战游戏</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    background-color: #f4f4f9;
+    margin: 0;
+  }
+  .game-container {
+    width: 800px;
+    text-align: center;
+  }
+  .hand-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+  .player-hand, .opponent-hand {
+    display: flex;
+    gap: 10px;
+  }
+  .card {
+    border: 1px solid #ccc;
+    padding: 5px;
+    width: 80px;
+    height: 120px;
+    cursor: pointer;
+    transition: transform 0.2s;
+    position: relative;
+    overflow: visible;
+    background-color: white;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .card:hover {
+    transform: scale(1.05);
+  }
+  .card-info {
+    display: none;
+    position: absolute;
+    background-color: white;
+    border: 1px solid #ccc;
+    padding: 10px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    z-index: 1000;
+    white-space: normal;
+    word-break: break-all;
+    width: 150px;
+    text-align: left;
+    max-height: 150px;
+    overflow-y: auto;
+    border-radius: 8px;
+  }
+  .card:hover .card-info {
+    display: block;
+  }
+  .card-name {
+    font-size: 14px;
+    font-weight: bold;
+  }
+  .card-details {
+    font-size: 12px;
+  }
+  .health-bar {
+    margin-top: 10px;
+    font-size: 16px;
+  }
+  .action-points {
+    margin-bottom: 10px;
+    font-size: 16px;
+  }
+  .turn-indicator {
+    font-weight: bold;
+    color: green;
+    font-size: 18px;
+  }
+  .deck-card {
+    border: 1px solid #ccc;
+    padding: 10px;
+    width: 80px;
+    height: 120px;
+    background-color: #ddd;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 12px;
+    color: #555;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  }
+  .draw-button {
+    margin-top: 10px;
+    padding: 10px 20px;
+    cursor: pointer;
+    background-color: #007bff;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+  }
+  .draw-button:disabled {
+    background-color: #ccc;
+  }
+</style>
+</head>
+<body>
+
+<div class="game-container">
+  <div id="opponent-turn" class="turn-indicator"></div>
+  <div class="hand-container">
+    <div id="opponent-deck" class="deck-card">对手<br><span id="opponent-deck-count">30</span></div>
+    <div id="opponent-hand" class="opponent-hand"></div>
+  </div>
+  <div id="opponent-health" class="health-bar">对手生命值: 30</div>
+  <div id="opponent-action-points" class="action-points">对手行动值: 2</div>
+  
+  <button id="end-turn-button">结束回合</button>
+  
+  <div id="player-health" class="health-bar">玩家生命值: 30</div>
+  <div id="player-action-points" class="action-points">玩家行动值: 2</div>
+  <div class="hand-container">
+    <div id="player-hand" class="player-hand"></div>
+    <div id="player-deck" class="deck-card">玩家<br><span id="player-deck-count">30</span></div>
+  </div>
+  <button id="player-draw-button" class="draw-button">抽牌 (2 AP)</button>
+  <div id="player-turn" class="turn-indicator">你的回合</div>
+</div>
+
+<script>
+  const playerHand = document.getElementById('player-hand');
+  const opponentHand = document.getElementById('opponent-hand');
+  const endTurnButton = document.getElementById('end-turn-button');
+  const playerHealthDisplay = document.getElementById('player-health');
+  const opponentHealthDisplay = document.getElementById('opponent-health');
+  const playerActionPointsDisplay = document.getElementById('player-action-points');
+  const opponentActionPointsDisplay = document.getElementById('opponent-action-points');
+  const playerDeckCountDisplay = document.getElementById('player-deck-count');
+  const opponentDeckCountDisplay = document.getElementById('opponent-deck-count');
+  const playerTurnIndicator = document.getElementById('player-turn');
+  const opponentTurnIndicator = document.getElementById('opponent-turn');
+  const playerDrawButton = document.getElementById('player-draw-button');
+
+  let playerHealth = 30;
+  let opponentHealth = 30;
+  let currentPlayer = 'player';
+  let playerActionPoints = 4; // 初始行动值为4
+  let opponentActionPoints = 4; // 对手初始行动值为4
+
+  function createCard(name, attack, cost, effect) {
+    return { name, attack, cost, effect };
+  }
+
+  const baseCards = [
+    createCard('火焰球', 5, 1, ''),
+    createCard('闪电箭', 7, 2, ''),
+    createCard('冰霜之刃', 4, 2, ''),
+    createCard('火墙', 3, 1, ''),
+    createCard('雷霆一击', 10, 3, ''),
+    createCard('治愈光束', -3, 1, '恢复血量'),
+    createCard('能量药水', 0, 0, '恢复2点行动值'), // 能量药水不消耗行动值
+    createCard('神圣护盾', -2, 2, '减少伤害'),
+    createCard('毒雾弹', 5, 2, '造成持续伤害'),
+    createCard('隐身符咒', 0, 2, '下一回合免疫攻击'),
+    createCard('魔法镜像', 0, 3, '复制对手一张卡牌'),
+    createCard('龙卷风', 8, 4, '清除对方所有卡牌'),
+    createCard('地震波', 10, 3, '随机破坏对方两张卡牌'),
+    createCard('治疗结界', -5, 3, '下回合恢复大量血量'),
+    createCard('强化术', 0, 2, '提高下一次攻击2点攻击力')
+  ];
+
+  // 添加每种非治疗类和回复类卡牌5张
+  for (let i = 0; i < 4; i++) {
+    baseCards.push(...[
+      createCard('火焰球', 5, 1, ''),
+      createCard('闪电箭', 7, 2, ''),
+      createCard('冰霜之刃', 4, 2, ''),
+      createCard('火墙', 3, 1, ''),
+      createCard('雷霆一击', 10, 3, '')
+    ]);
+  }
+
+  // 添加更多治疗类和回复类卡牌
+  for (let i = 0; i < 7; i++) {
+    baseCards.push(
+      createCard('治愈光束', -3, 1, '恢复血量'),
+      createCard('能量药水', 0, 0, '恢复2点行动值'), // 能量药水不消耗行动值
+      createCard('神圣护盾', -2, 2, '减少伤害'),
+      createCard('毒雾弹', 5, 2, '造成持续伤害'),
+      createCard('隐身符咒', 0, 2, '下一回合免疫攻击'),
+      createCard('魔法镜像', 0, 3, '复制对手一张卡牌'),
+      createCard('龙卷风', 8, 4, '清除对方所有卡牌'),
+      createCard('地震波', 10, 3, '随机破坏对方两张卡牌'),
+      createCard('治疗结界', -5, 3, '下回合恢复大量血量'),
+      createCard('强化术', 0, 2, '提高下一次攻击2点攻击力')
+    );
+  }
+
+  let playerDeck = shuffle([...baseCards]);
+  let opponentDeck = shuffle([...baseCards]);
+
+  let playerCards = drawCards(playerDeck, 5);
+  let opponentCards = drawCards(opponentDeck, 5);
+
+  function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+  }
+
+  function drawCards(deck, count) {
+    const drawnCards = deck.splice(0, count);
+    updateDeckCounts();
+    return drawnCards;
+  }
+
+  function renderCards(handElement, handArray, isPlayer) {
+    handElement.innerHTML = '';
+    handArray.forEach((card, index) => {
+      const cardDiv = document.createElement('div');
+      cardDiv.className = 'card';
+
+      const cardName = document.createElement('div');
+      cardName.className = 'card-name';
+      cardName.textContent = card.name;
+
+      const cardDetails = document.createElement('div');
+      cardDetails.className = 'card-details';
+      cardDetails.innerHTML = `攻击力: ${card.attack}<br>费用: ${card.cost}`;
+      if (card.effect.includes('恢复')) {
+        cardDetails.innerHTML += `<br>${card.effect}`;
+      } else if (card.effect === '减少伤害') {
+        cardDetails.innerHTML += `<br>${card.effect}`;
+      } else if (card.effect) {
+        cardDetails.innerHTML += `<br>${card.effect}`;
+      }
+
+      const cardInfo = document.createElement('div');
+      cardInfo.className = 'card-info';
+      cardInfo.innerHTML = `攻击力: ${card.attack}<br>费用: ${card.cost}`;
+      if (card.effect.includes('恢复')) {
+        cardInfo.innerHTML += `<br>${card.effect}`;
+      } else if (card.effect === '减少伤害') {
+        cardInfo.innerHTML += `<br>${card.effect}`;
+      } else if (card.effect) {
+        cardInfo.innerHTML += `<br>${card.effect}`;
+      }
+
+      cardDiv.appendChild(cardName);
+      cardDiv.appendChild(cardDetails);
+      cardDiv.appendChild(cardInfo);
+
+      cardDiv.addEventListener('click', () => playCard(card, index, isPlayer));
+
+      cardDiv.addEventListener('mousemove', (event) => {
+        const rect = cardDiv.getBoundingClientRect();
+        cardInfo.style.left = `${event.clientX - rect.left}px`;
+        cardInfo.style.top = `${event.clientY - rect.top}px`;
+        const maxX = rect.width - cardInfo.offsetWidth;
+        const maxY = rect.height - cardInfo.offsetHeight;
+        cardInfo.style.left = Math.min(maxX, Math.max(0, parseFloat(cardInfo.style.left))) + 'px';
+        cardInfo.style.top = Math.min(maxY, Math.max(0, parseFloat(cardInfo.style.top))) + 'px';
+      });
+
+      if (card.cost > (isPlayer ? playerActionPoints : opponentActionPoints)) {
+        cardDiv.style.opacity = 0.5;
+      } else {
+        cardDiv.style.opacity = 1;
+      }
+
+      handElement.appendChild(cardDiv);
+    });
+  }
+
+  function playCard(card, index, isPlayer) {
+    if ((isPlayer && card.cost <= playerActionPoints) || (!isPlayer && card.cost <= opponentActionPoints) || card.name === '能量药水') {
+      applyEffect(card, index, isPlayer);
+      updateGameState();
+    }
+  }
+
+  function applyEffect(card, index, isPlayer) {
+    if (card.name === '治愈光束') {
+      if (isPlayer) {
+        playerHealth = Math.min(playerHealth - card.attack, 30);
+      } else {
+        opponentHealth = Math.min(opponentHealth - card.attack, 30);
+      }
+    } else if (card.name === '能量药水') {
+      if (isPlayer) {
+        playerActionPoints += 2;
+      } else {
+        opponentActionPoints += 2;
+      }
+    } else if (card.name === '神圣护盾') {
+      // Implement shield logic here
+    } else if (card.name === '毒雾弹') {
+      if (isPlayer) {
+        opponentHealth -= card.attack;
+      } else {
+        playerHealth -= card.attack;
+      }
+    } else if (card.name === '隐身符咒') {
+      // Implement invisibility logic here
+    } else if (card.name === '魔法镜像') {
+      if (isPlayer) {
+        if (opponentCards.length > 0) {
+          const randomOpponentCardIndex = Math.floor(Math.random() * opponentCards.length);
+          playerCards.push(opponentCards[randomOpponentCardIndex]);
+        }
+      } else {
+        if (playerCards.length > 0) {
+          const randomPlayerCardIndex = Math.floor(Math.random() * playerCards.length);
+          opponentCards.push(playerCards[randomPlayerCardIndex]);
+        }
+      }
+    } else if (card.name === '龙卷风') {
+      if (isPlayer) {
+        opponentCards = [];
+      } else {
+        playerCards = [];
+      }
+    } else if (card.name === '地震波') {
+      if (isPlayer) {
+        for (let i = 0; i < 2; i++) {
+          if (opponentCards.length > 0) {
+            const randomOpponentCardIndex = Math.floor(Math.random() * opponentCards.length);
+            opponentCards.splice(randomOpponentCardIndex, 1);
+          }
+        }
+      } else {
+        for (let i = 0; i < 2; i++) {
+          if (playerCards.length > 0) {
+            const randomPlayerCardIndex = Math.floor(Math.random() * playerCards.length);
+            playerCards.splice(randomPlayerCardIndex, 1);
+          }
+        }
+      }
+    } else if (card.name === '治疗结界') {
+      if (isPlayer) {
+        setTimeout(() => {
+          playerHealth = Math.min(playerHealth + 10, 30);
+          updateGameState();
+        }, 1000);
+      } else {
+        setTimeout(() => {
+          opponentHealth = Math.min(opponentHealth + 10, 30);
+          updateGameState();
+        }, 1000);
+      }
+    } else if (card.name === '强化术') {
+      if (isPlayer) {
+        setTimeout(() => {
+          if (playerCards.length > 0) {
+            const nextCardIndex = Math.floor(Math.random() * playerCards.length);
+            playerCards[nextCardIndex].attack += 2;
+            renderCards(playerHand, playerCards, true);
+          }
+        }, 1000);
+      } else {
+        setTimeout(() => {
+          if (opponentCards.length > 0) {
+            const nextCardIndex = Math.floor(Math.random() * opponentCards.length);
+            opponentCards[nextCardIndex].attack += 2;
+            renderCards(opponentHand, opponentCards, false);
+          }
+        }, 1000);
+      }
+    } else {
+      if (isPlayer) {
+        opponentHealth -= card.attack;
+      } else {
+        playerHealth -= card.attack;
+      }
+    }
+    if (card.name !== '能量药水' && card.name !== '魔法镜像') {
+      if (isPlayer) {
+        playerActionPoints -= card.cost;
+      } else {
+        opponentActionPoints -= card.cost;
+      }
+    }
+
+    if (isPlayer) {
+      playerCards.splice(index, 1);
+    } else {
+      opponentCards.splice(index, 1);
+    }
+
+    if (isPlayer && playerDeck.length > 0 && playerCards.length < 6) {
+      playerCards.push(drawCards(playerDeck, 1)[0]);
+    } else if (!isPlayer && opponentDeck.length > 0 && opponentCards.length < 6) {
+      opponentCards.push(drawCards(opponentDeck, 1)[0]);
+    }
+
+    animateAttack(isPlayer);
+  }
+
+  function endTurn() {
+    currentPlayer = currentPlayer === 'player' ? 'opponent' : 'player';
+    if (currentPlayer === 'player') {
+      playerActionPoints = 2;
+      opponentActionPoints = 2;
+      if (playerDeck.length > 0 && playerCards.length < 6) {
+        playerCards.push(drawCards(playerDeck, 1)[0]);
+      }
+      // Opponent plays a random card
+      const opponentPlayableCards = opponentCards.filter(card => card.cost <= opponentActionPoints);
+      if (opponentPlayableCards.length > 0) {
+        const randomCardIndex = Math.floor(Math.random() * opponentPlayableCards.length);
+        const randomCard = opponentPlayableCards[randomCardIndex];
+        playCard(randomCard, randomCardIndex, false);
+      }
+    } else {
+      if (opponentDeck.length > 0 && opponentCards.length < 6) {
+        opponentCards.push(drawCards(opponentDeck, 1)[0]);
+      }
+    }
+    updateGameState();
+  }
+
+  function updateGameState() {
+    if (playerHealth <= 0) {
+      alert('你输了！');
+      resetGame();
+    } else if (opponentHealth <= 0) {
+      alert('你赢了！');
+      resetGame();
+    } else {
+      renderCards(playerHand, playerCards, true);
+      renderCards(opponentHand, opponentCards, false);
+      updateTurnIndicators();
+      updateDrawButton();
+    }
+  }
+
+  function resetGame() {
+    playerHealth = 30;
+    opponentHealth = 30;
+    playerHealthDisplay.textContent = `玩家生命值: ${playerHealth}`;
+    opponentHealthDisplay.textContent = `对手生命值: ${opponentHealth}`;
+    currentPlayer = 'player';
+    playerActionPoints = 2;
+    opponentActionPoints = 2;
+    playerDeck = shuffle([...baseCards]);
+    opponentDeck = shuffle([...baseCards]);
+    playerCards = drawCards(playerDeck, 5);
+    opponentCards = drawCards(opponentDeck, 5);
+    updateDeckCounts();
+    updateGameState();
+  }
+
+  function updateDeckCounts() {
+    playerDeckCountDisplay.textContent = `${playerDeck.length}`;
+    opponentDeckCountDisplay.textContent = `${opponentDeck.length}`;
+  }
+
+  function updateTurnIndicators() {
+    playerTurnIndicator.innerText = currentPlayer === 'player' ? '你的回合' : '';
+    opponentTurnIndicator.innerText = currentPlayer === 'opponent' ? '对手回合' : '';
+  }
+
+  function updateDrawButton() {
+    if (currentPlayer === 'player') {
+      playerDrawButton.disabled = playerActionPoints < 2 || playerCards.length >= 6;
+    } else {
+      playerDrawButton.disabled = true;
+    }
+  }
+
+  function animateAttack(isPlayer) {
+    if (isPlayer) {
+      opponentHand.classList.add('animation');
+      setTimeout(() => opponentHand.classList.remove('animation'), 500);
+    } else {
+      playerHand.classList.add('animation');
+      setTimeout(() => playerHand.classList.remove('animation'), 500);
+    }
+  }
+
+  playerDrawButton.addEventListener('click', () => {
+    if (currentPlayer === 'player' && playerActionPoints >= 2 && playerCards.length < 6) {
+      playerActionPoints -= 2;
+      playerActionPointsDisplay.textContent = `玩家行动值: ${playerActionPoints}`;
+      if (playerDeck.length > 0) {
+        playerCards.push(drawCards(playerDeck, 1)[0]);
+      }
+      updateGameState();
+    }
+  });
+
+  endTurnButton.addEventListener('click', endTurn);
+
+  // Initialize game state
+  updateGameState();
+</script>
+
+</body>
+</html>
+
+
